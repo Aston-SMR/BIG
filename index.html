@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大牌反邊觀察系統</title>
+
+<style>
+body {
+    margin:0;
+    background:#000;
+    color:#fff;
+    font-family:Arial;
+}
+
+.container {
+    padding:10px;
+}
+
+.row {
+    display:flex;
+    gap:6px;
+    margin-bottom:6px;
+}
+
+.card-btn {
+    flex:1;
+    padding:10px;
+    font-size:16px;
+    background:#222;
+    color:#fff;
+    border:none;
+    border-radius:6px;
+}
+
+.action-btn {
+    flex:1;
+    padding:12px;
+    font-size:16px;
+    border:none;
+    border-radius:6px;
+}
+
+.player { background:#0066ff; }
+.banker { background:#cc0000; }
+.tie { background:#999; }
+
+.history {
+    margin-top:10px;
+    font-size:13px;
+}
+
+.stat {
+    margin-top:10px;
+    font-size:14px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h3>大牌反邊觀察</h3>
+
+<!-- 卡牌輸入 -->
+<div class="row" id="cardArea"></div>
+
+<!-- 控制 -->
+<div class="row">
+<button class="action-btn" onclick="skip()">跳過</button>
+<button class="action-btn" onclick="resetRound()">清除</button>
+</div>
+
+<!-- 結果 -->
+<div class="row">
+<button class="action-btn player" onclick="setResult('閒')">閒</button>
+<button class="action-btn banker" onclick="setResult('莊')">莊</button>
+<button class="action-btn tie" onclick="setResult('和')">和</button>
+</div>
+
+<!-- 狀態 -->
+<div class="stat" id="info"></div>
+
+<!-- 統計 -->
+<div class="stat" id="stats"></div>
+
+<!-- 歷史 -->
+<div class="history" id="history"></div>
+
+</div>
+
+<script>
+
+const cards = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+
+let round = [];
+let history = JSON.parse(localStorage.getItem("bigcard_history") || "[]");
+
+function renderCards(){
+    const area = document.getElementById("cardArea");
+    area.innerHTML = "";
+    cards.forEach(c=>{
+        const btn = document.createElement("button");
+        btn.className="card-btn";
+        btn.innerText=c;
+        btn.onclick=()=>addCard(c);
+        area.appendChild(btn);
+    });
+}
+
+function addCard(c){
+    if(round.length>=6) return;
+    round.push(c);
+    updateInfo();
+}
+
+function skip(){
+    if(round.length>=6) return;
+    round.push("-");
+    updateInfo();
+}
+
+function resetRound(){
+    round=[];
+    updateInfo();
+}
+
+function isBig(card){
+    return ["6","7","8","9"].includes(card);
+}
+
+function getLastCard(){
+    for(let i=round.length-1;i>=0;i--){
+        if(round[i] !== "-") return round[i];
+    }
+    return null;
+}
+
+function updateInfo(){
+    let info = "本局牌: " + round.join(" ");
+    
+    let hasDraw = round.length>=5;
+    let last = getLastCard();
+    
+    if(hasDraw && last){
+        info += ` | 補牌: ${last} (${isBig(last)?"大":"小"})`;
+    }
+    
+    document.getElementById("info").innerText = info;
+}
+
+function setResult(result){
+    if(round.length < 4) return;
+
+    let hasDraw = round.length>=5;
+    let last = getLastCard();
+    let big = last && isBig(last);
+
+    // 假設反邊判斷（簡化）
+    let flip = "✖";
+
+    if(hasDraw && big){
+        flip = "✔";
+    }
+
+    let record = {
+        round: history.length+1,
+        draw: hasDraw,
+        last:last || "-",
+        big: big?"大":"小",
+        flip,
+        result
+    };
+
+    history.unshift(record);
+    history = history.slice(0,10);
+
+    localStorage.setItem("bigcard_history", JSON.stringify(history));
+
+    renderHistory();
+    renderStats();
+    resetRound();
+}
+
+function renderHistory(){
+    let html="";
+    history.forEach(r=>{
+        html += `${r.round}｜${r.draw?"有":"無"}｜${r.last}｜${r.big}｜${r.flip}｜${r.result}<br>`;
+    });
+    document.getElementById("history").innerHTML = html;
+}
+
+function renderStats(){
+    let total = 0;
+    let hit = 0;
+
+    history.forEach(r=>{
+        if(r.big==="大" && r.draw){
+            total++;
+            if(r.flip==="✔") hit++;
+        }
+    });
+
+    let rate = total? ((hit/total)*100).toFixed(1):0;
+
+    document.getElementById("stats").innerText =
+        `補大牌反邊率: ${rate}% (${hit}/${total})`;
+}
+
+renderCards();
+renderHistory();
+renderStats();
+updateInfo();
+
+</script>
+
+</body>
+</html>
